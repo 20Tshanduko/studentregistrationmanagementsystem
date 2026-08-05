@@ -30,13 +30,18 @@ public class Studentregistrationmanagementsystem extends JFrame {
     private static final Color NEUTRAL_COLOR = new Color(90, 98, 110);
 
     // ---- form fields ----
-    private JTextField txtStudentID, txtFirstName, txtLastName, txtDob,
+    // Note: there is no visible "ID (auto)" field anymore. The internal
+    // database id of whichever row is selected is tracked here instead.
+    private int selectedStudentId = -1;
+
+    private JTextField txtStudentNumber, txtFirstName, txtLastName, txtDob,
             txtEmail, txtPhone, txtCourse, txtYear, txtSearch;
     private JComboBox<String> cmbGender;
 
     // ---- table ----
     private JTable studentTable;
     private DefaultTableModel tableModel;
+    private JScrollPane tableScrollPane;
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[\\w.+-]+@[\\w-]+\\.[a-zA-Z]{2,}$");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -44,20 +49,32 @@ public class Studentregistrationmanagementsystem extends JFrame {
     public Studentregistrationmanagementsystem() {
         setTitle("Student Registration Management System");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(950, 650);
+        setSize(1000, 700);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
         getContentPane().setBackground(PANEL_BG);
 
         JPanel topWrapper = new JPanel(new BorderLayout());
         topWrapper.add(buildTitlePanel(), BorderLayout.NORTH);
-        topWrapper.add(buildFormPanel(), BorderLayout.CENTER);
+
+        JPanel registrationWrapper = new JPanel(new BorderLayout());
+        registrationWrapper.setBackground(PANEL_BG);
+        registrationWrapper.add(buildSectionLabel("REGISTRATION SECTION"), BorderLayout.NORTH);
+        registrationWrapper.add(buildFormPanel(), BorderLayout.CENTER);
+        topWrapper.add(registrationWrapper, BorderLayout.CENTER);
 
         add(topWrapper, BorderLayout.NORTH);
-        add(buildTablePanel(), BorderLayout.CENTER);
+
+        JPanel tableWrapper = new JPanel(new BorderLayout());
+        tableWrapper.setBackground(PANEL_BG);
+        tableWrapper.add(buildSectionLabel("DISPLAY SECTION"), BorderLayout.NORTH);
+        tableWrapper.add(buildTablePanel(), BorderLayout.CENTER);
+        add(tableWrapper, BorderLayout.CENTER);
+
         add(buildButtonPanel(), BorderLayout.SOUTH);
 
-        loadAllStudents();
+        // Table is completely hidden until the user clicks "display"
+        tableScrollPane.setVisible(false);
     }
 
     // ==================== UI BUILDING ====================
@@ -73,14 +90,24 @@ public class Studentregistrationmanagementsystem extends JFrame {
         return panel;
     }
 
+    private JPanel buildSectionLabel(String text) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        panel.setBackground(PANEL_BG);
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("SansSerif", Font.BOLD, 14));
+        label.setForeground(HEADER_COLOR);
+        panel.add(label);
+        return panel;
+    }
+
     private JPanel buildFormPanel() {
-        JPanel panel = new JPanel(new GridLayout(3, 6, 8, 8));
+        // 3 columns x 3 rows = 9 fields, filled top-to-bottom within each
+        // column (not left-to-right across rows).
+        JPanel panel = new JPanel(new GridLayout(3, 3, 15, 10));
         panel.setBorder(BorderFactory.createTitledBorder("Student Details"));
         panel.setBackground(PANEL_BG);
 
-        txtStudentID = new JTextField();
-        txtStudentID.setEditable(false);
-        txtStudentID.setEnabled(false);
+        txtStudentNumber = new JTextField(); // the student's own personal ID number
         txtFirstName = new JTextField();
         txtLastName = new JTextField();
         txtDob = new JTextField();
@@ -90,32 +117,53 @@ public class Studentregistrationmanagementsystem extends JFrame {
         txtCourse = new JTextField();
         txtYear = new JTextField();
 
-        panel.add(new JLabel("Student ID:"));
-        panel.add(txtStudentID);
-        panel.add(new JLabel("First Name:"));
-        panel.add(txtFirstName);
-        panel.add(new JLabel("Last Name:"));
-        panel.add(txtLastName);
+        // Column 1 (top to bottom): Student ID Number, First Name, Last Name
+        // Column 2 (top to bottom): Date of Birth, Gender, Email
+        // Column 3 (top to bottom): Phone Number, Course, Year of Study
+        // GridLayout fills left-to-right per row, so to make it READ as
+        // top-to-bottom per column, we add one item from each column per row.
+        panel.add(fieldPair("Student ID Number:", txtStudentNumber));
+        panel.add(fieldPair("Date of Birth (yyyy-MM-dd):", txtDob));
+        panel.add(fieldPair("Phone Number:", txtPhone));
 
-        panel.add(new JLabel("Date of Birth (yyyy-MM-dd):"));
-        panel.add(txtDob);
-        panel.add(new JLabel("Gender:"));
-        panel.add(cmbGender);
-        panel.add(new JLabel("Email:"));
-        panel.add(txtEmail);
+        panel.add(fieldPair("First Name:", txtFirstName));
+        panel.add(fieldPair("Gender:", cmbGender));
+        panel.add(fieldPair("Course:", txtCourse));
 
-        panel.add(new JLabel("Phone Number:"));
-        panel.add(txtPhone);
-        panel.add(new JLabel("Course:"));
-        panel.add(txtCourse);
-        panel.add(new JLabel("Year of Study:"));
-        panel.add(txtYear);
+        panel.add(fieldPair("Last Name:", txtLastName));
+        panel.add(fieldPair("Email:", txtEmail));
+        panel.add(fieldPair("Year of Study:", txtYear));
 
         return panel;
     }
 
+    /**
+     * Wraps one label above one input field. The field is kept to a fixed,
+     * modest width so it stays compact even though the surrounding grid
+     * cell is wider.
+     */
+    private JPanel fieldPair(String labelText, JComponent field) {
+        JPanel pair = new JPanel();
+        pair.setLayout(new BoxLayout(pair, BoxLayout.Y_AXIS));
+        pair.setBackground(PANEL_BG);
+
+        JLabel label = new JLabel(labelText);
+        label.setFont(new Font("SansSerif", Font.BOLD, 12));
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        Dimension fieldSize = new Dimension(210, 28);
+        field.setPreferredSize(fieldSize);
+        field.setMaximumSize(fieldSize);
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        pair.add(label);
+        pair.add(Box.createVerticalStrut(3));
+        pair.add(field);
+        return pair;
+    }
+
     private JScrollPane buildTablePanel() {
-        String[] columns = {"ID", "First Name", "Last Name", "DOB", "Gender",
+        String[] columns = {"ID", "Student ID Number", "First Name", "Last Name", "DOB", "Gender",
                 "Email", "Phone", "Course", "Year", "Enrolled"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -138,7 +186,8 @@ public class Studentregistrationmanagementsystem extends JFrame {
         studentTable.setSelectionBackground(new Color(180, 210, 240));
         studentTable.setGridColor(new Color(220, 220, 220));
 
-        return new JScrollPane(studentTable);
+        tableScrollPane = new JScrollPane(studentTable);
+        return tableScrollPane;
     }
 
     private JPanel buildButtonPanel() {
@@ -154,6 +203,9 @@ public class Studentregistrationmanagementsystem extends JFrame {
         JButton btnDelete = new JButton("Delete");
         styleButton(btnDelete, DELETE_COLOR);
 
+        JButton btnClear = new JButton("Clear");
+        styleButton(btnClear, NEUTRAL_COLOR);
+
         JButton btndisplay = new JButton("display");
         styleButton(btndisplay, NEUTRAL_COLOR);
 
@@ -164,14 +216,17 @@ public class Studentregistrationmanagementsystem extends JFrame {
         btnAdd.addActionListener(e -> addStudent());
         btnUpdate.addActionListener(e -> updateStudent());
         btnDelete.addActionListener(e -> deleteStudent());
-
-        btndisplay.addActionListener(e -> loadAllStudents());
+        btnClear.addActionListener(e -> {
+            clearForm();
+            hideTable();
+        });
+        btndisplay.addActionListener(e -> showTableAndLoad());
         btnSearch.addActionListener(e -> searchStudents());
 
         panel.add(btnAdd);
         panel.add(btnUpdate);
         panel.add(btnDelete);
-
+        panel.add(btnClear);
         panel.add(btndisplay);
         JLabel searchLabel = new JLabel("   Search:");
         panel.add(searchLabel);
@@ -194,26 +249,27 @@ public class Studentregistrationmanagementsystem extends JFrame {
     private void addStudent() {
         if (!validateForm()) return;
 
-        String sql = "INSERT INTO students (first_name, last_name, date_of_birth, gender, "
-                + "email, phone_number, course, year_of_study) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO students (student_number, first_name, last_name, date_of_birth, gender, "
+                + "email, phone_number, course, year_of_study) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            pst.setString(1, txtFirstName.getText().trim());
-            pst.setString(2, txtLastName.getText().trim());
-            pst.setDate(3, Date.valueOf(LocalDate.parse(txtDob.getText().trim(), DATE_FORMAT)));
-            pst.setString(4, cmbGender.getSelectedItem().toString());
-            pst.setString(5, txtEmail.getText().trim());
-            pst.setString(6, txtPhone.getText().trim());
-            pst.setString(7, txtCourse.getText().trim());
-            pst.setInt(8, Integer.parseInt(txtYear.getText().trim()));
+            pst.setString(1, txtStudentNumber.getText().trim());
+            pst.setString(2, txtFirstName.getText().trim());
+            pst.setString(3, txtLastName.getText().trim());
+            pst.setDate(4, Date.valueOf(LocalDate.parse(txtDob.getText().trim(), DATE_FORMAT)));
+            pst.setString(5, cmbGender.getSelectedItem().toString());
+            pst.setString(6, txtEmail.getText().trim());
+            pst.setString(7, txtPhone.getText().trim());
+            pst.setString(8, txtCourse.getText().trim());
+            pst.setInt(9, Integer.parseInt(txtYear.getText().trim()));
 
             int rows = pst.executeUpdate();
             if (rows > 0) {
                 JOptionPane.showMessageDialog(this, "Student added successfully.");
                 clearForm();
-                loadAllStudents();
+                hideTable();
             }
         } catch (SQLException ex) {
             handleSQLException(ex, "adding");
@@ -221,33 +277,34 @@ public class Studentregistrationmanagementsystem extends JFrame {
     }
 
     private void updateStudent() {
-        if (txtStudentID.getText().isBlank()) {
+        if (selectedStudentId == -1) {
             JOptionPane.showMessageDialog(this, "Select a student from the table first.", "No Selection", JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (!validateForm()) return;
 
-        String sql = "UPDATE students SET first_name=?, last_name=?, date_of_birth=?, gender=?, "
+        String sql = "UPDATE students SET student_number=?, first_name=?, last_name=?, date_of_birth=?, gender=?, "
                 + "email=?, phone_number=?, course=?, year_of_study=? WHERE student_id=?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            pst.setString(1, txtFirstName.getText().trim());
-            pst.setString(2, txtLastName.getText().trim());
-            pst.setDate(3, Date.valueOf(LocalDate.parse(txtDob.getText().trim(), DATE_FORMAT)));
-            pst.setString(4, cmbGender.getSelectedItem().toString());
-            pst.setString(5, txtEmail.getText().trim());
-            pst.setString(6, txtPhone.getText().trim());
-            pst.setString(7, txtCourse.getText().trim());
-            pst.setInt(8, Integer.parseInt(txtYear.getText().trim()));
-            pst.setInt(9, Integer.parseInt(txtStudentID.getText().trim()));
+            pst.setString(1, txtStudentNumber.getText().trim());
+            pst.setString(2, txtFirstName.getText().trim());
+            pst.setString(3, txtLastName.getText().trim());
+            pst.setDate(4, Date.valueOf(LocalDate.parse(txtDob.getText().trim(), DATE_FORMAT)));
+            pst.setString(5, cmbGender.getSelectedItem().toString());
+            pst.setString(6, txtEmail.getText().trim());
+            pst.setString(7, txtPhone.getText().trim());
+            pst.setString(8, txtCourse.getText().trim());
+            pst.setInt(9, Integer.parseInt(txtYear.getText().trim()));
+            pst.setInt(10, selectedStudentId);
 
             int rows = pst.executeUpdate();
             if (rows > 0) {
                 JOptionPane.showMessageDialog(this, "Student updated successfully.");
                 clearForm();
-                loadAllStudents();
+                hideTable();
             }
         } catch (SQLException ex) {
             handleSQLException(ex, "updating");
@@ -255,7 +312,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
     }
 
     private void deleteStudent() {
-        if (txtStudentID.getText().isBlank()) {
+        if (selectedStudentId == -1) {
             JOptionPane.showMessageDialog(this, "Select a student from the table first.", "No Selection", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -267,12 +324,12 @@ public class Studentregistrationmanagementsystem extends JFrame {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            pst.setInt(1, Integer.parseInt(txtStudentID.getText().trim()));
+            pst.setInt(1, selectedStudentId);
             int rows = pst.executeUpdate();
             if (rows > 0) {
                 JOptionPane.showMessageDialog(this, "Student deleted successfully.");
                 clearForm();
-                loadAllStudents();
+                hideTable();
             }
         } catch (SQLException ex) {
             handleSQLException(ex, "deleting");
@@ -282,11 +339,11 @@ public class Studentregistrationmanagementsystem extends JFrame {
     private void searchStudents() {
         String keyword = txtSearch.getText().trim();
         if (keyword.isEmpty()) {
-            loadAllStudents();
+            showTableAndLoad();
             return;
         }
         String sql = "SELECT * FROM students WHERE first_name LIKE ? OR last_name LIKE ? "
-                + "OR email LIKE ? OR CAST(student_id AS CHAR) LIKE ? ORDER BY student_id";
+                + "OR email LIKE ? OR student_number LIKE ? ORDER BY student_id";
 
         tableModel.setRowCount(0);
         try (Connection conn = DBConnection.getConnection();
@@ -304,6 +361,9 @@ public class Studentregistrationmanagementsystem extends JFrame {
                     addRowFromResultSet(rs);
                     found = true;
                 }
+                tableScrollPane.setVisible(true);
+                revalidate();
+                repaint();
                 if (!found) {
                     JOptionPane.showMessageDialog(this, "No matching students found.");
                 }
@@ -313,7 +373,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
         }
     }
 
-    private void loadAllStudents() {
+    private void showTableAndLoad() {
         tableModel.setRowCount(0);
         String sql = "SELECT * FROM students ORDER BY student_id";
 
@@ -324,14 +384,25 @@ public class Studentregistrationmanagementsystem extends JFrame {
             while (rs.next()) {
                 addRowFromResultSet(rs);
             }
+            tableScrollPane.setVisible(true);
+            revalidate();
+            repaint();
         } catch (SQLException ex) {
             handleSQLException(ex, "loading");
         }
     }
 
+    private void hideTable() {
+        tableModel.setRowCount(0);
+        tableScrollPane.setVisible(false);
+        revalidate();
+        repaint();
+    }
+
     private void addRowFromResultSet(ResultSet rs) throws SQLException {
         tableModel.addRow(new Object[]{
                 rs.getInt("student_id"),
+                rs.getString("student_number"),
                 rs.getString("first_name"),
                 rs.getString("last_name"),
                 rs.getDate("date_of_birth"),
@@ -348,19 +419,21 @@ public class Studentregistrationmanagementsystem extends JFrame {
 
     private void populateFormFromSelectedRow() {
         int row = studentTable.getSelectedRow();
-        txtStudentID.setText(tableModel.getValueAt(row, 0).toString());
-        txtFirstName.setText(tableModel.getValueAt(row, 1).toString());
-        txtLastName.setText(tableModel.getValueAt(row, 2).toString());
-        txtDob.setText(tableModel.getValueAt(row, 3).toString());
-        cmbGender.setSelectedItem(tableModel.getValueAt(row, 4).toString());
-        txtEmail.setText(tableModel.getValueAt(row, 5).toString());
-        txtPhone.setText(tableModel.getValueAt(row, 6) == null ? "" : tableModel.getValueAt(row, 6).toString());
-        txtCourse.setText(tableModel.getValueAt(row, 7).toString());
-        txtYear.setText(tableModel.getValueAt(row, 8).toString());
+        selectedStudentId = Integer.parseInt(tableModel.getValueAt(row, 0).toString());
+        txtStudentNumber.setText(tableModel.getValueAt(row, 1).toString());
+        txtFirstName.setText(tableModel.getValueAt(row, 2).toString());
+        txtLastName.setText(tableModel.getValueAt(row, 3).toString());
+        txtDob.setText(tableModel.getValueAt(row, 4).toString());
+        cmbGender.setSelectedItem(tableModel.getValueAt(row, 5).toString());
+        txtEmail.setText(tableModel.getValueAt(row, 6).toString());
+        txtPhone.setText(tableModel.getValueAt(row, 7) == null ? "" : tableModel.getValueAt(row, 7).toString());
+        txtCourse.setText(tableModel.getValueAt(row, 8).toString());
+        txtYear.setText(tableModel.getValueAt(row, 9).toString());
     }
 
     private void clearForm() {
-        txtStudentID.setText("");
+        selectedStudentId = -1;
+        txtStudentNumber.setText("");
         txtFirstName.setText("");
         txtLastName.setText("");
         txtDob.setText("");
@@ -373,6 +446,10 @@ public class Studentregistrationmanagementsystem extends JFrame {
     }
 
     private boolean validateForm() {
+        if (txtStudentNumber.getText().trim().isEmpty()) {
+            warn("Student ID Number is required.");
+            return false;
+        }
         if (txtFirstName.getText().trim().isEmpty() || txtLastName.getText().trim().isEmpty()) {
             warn("First name and last name are required.");
             return false;
@@ -418,8 +495,14 @@ public class Studentregistrationmanagementsystem extends JFrame {
 
     private void handleSQLException(SQLException ex, String action) {
         if (ex.getErrorCode() == 1062) {
-            JOptionPane.showMessageDialog(this, "A student with that email already exists.",
-                    "Duplicate Entry", JOptionPane.ERROR_MESSAGE);
+            String message = ex.getMessage() != null ? ex.getMessage() : "";
+            if (message.contains("student_number")) {
+                JOptionPane.showMessageDialog(this, "That Student ID Number is already in use. Please use a different one.",
+                        "Duplicate Student ID Number", JOptionPane.ERROR_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "A student with that email already exists.",
+                        "Duplicate Entry", JOptionPane.ERROR_MESSAGE);
+            }
         } else {
             JOptionPane.showMessageDialog(this, "Database error while " + action + " student:\n" + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
