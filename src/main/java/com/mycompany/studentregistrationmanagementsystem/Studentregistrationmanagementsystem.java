@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 public class Studentregistrationmanagementsystem extends JFrame {
 
-    // ---- color palette ----
+    //  color palette
     private static final Color HEADER_COLOR = new Color(25, 55, 95);
     private static final Color PANEL_BG = new Color(240, 244, 248);
     private static final Color ADD_COLOR = new Color(46, 139, 87);
@@ -29,16 +29,16 @@ public class Studentregistrationmanagementsystem extends JFrame {
     private static final Color DELETE_COLOR = new Color(178, 58, 58);
     private static final Color NEUTRAL_COLOR = new Color(90, 98, 110);
 
-    // ---- form fields ----
-    // Note: there is no visible "ID (auto)" field anymore. The internal
-    // database id of whichever row is selected is tracked here instead.
+    // form fields 
+   
+    
     private int selectedStudentId = -1;
 
     private JTextField txtStudentNumber, txtFirstName, txtLastName, txtDob,
             txtEmail, txtPhone, txtCourse, txtYear, txtSearch;
     private JComboBox<String> cmbGender;
 
-    // ---- table ----
+    // table 
     private JTable studentTable;
     private DefaultTableModel tableModel;
     private JScrollPane tableScrollPane;
@@ -77,7 +77,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
         tableScrollPane.setVisible(false);
     }
 
-    // ==================== UI BUILDING ====================
+    // UI BUILDING 
 
     private JPanel buildTitlePanel() {
         JPanel panel = new JPanel();
@@ -101,8 +101,8 @@ public class Studentregistrationmanagementsystem extends JFrame {
     }
 
     private JPanel buildFormPanel() {
-        // 3 columns x 3 rows = 9 fields, filled top-to-bottom within each
-        // column (not left-to-right across rows).
+        
+        
         JPanel panel = new JPanel(new GridLayout(3, 3, 15, 10));
         panel.setBorder(BorderFactory.createTitledBorder("Student Details"));
         panel.setBackground(PANEL_BG);
@@ -244,7 +244,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
         button.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
     }
 
-    // ==================== CRUD ====================
+    // CRUD 
 
     private void addStudent() {
         if (!validateForm()) return;
@@ -415,7 +415,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
         });
     }
 
-    // ==================== HELPERS ====================
+    // HELPERS 
 
     private void populateFormFromSelectedRow() {
         int row = studentTable.getSelectedRow();
@@ -509,7 +509,7 @@ public class Studentregistrationmanagementsystem extends JFrame {
         }
     }
 
-    // ==================== MAIN ====================
+    // MAIN 
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
