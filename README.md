@@ -1,6 +1,1 @@
-"# studentregistrationmanagementsystem" 
-"# studentregistrationmanagementsystem" 
-"# studentregistrationmanagementsystem" 
-"# studentregistrationmanagementsystem" 
-"# studentregistrationmanagementsystem" 
-"# studentregistrationmanagementsystem" 
+
